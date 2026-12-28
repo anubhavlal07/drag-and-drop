@@ -305,6 +305,8 @@ function handleRootDragover(e: DragEvent) {
   }
 }
 
+const LONG_PRESS_MOVE_TOLERANCE = 10;
+
 function handleRootPointermove(e: PointerEvent) {
   if (!state.pointerDown || !state.pointerDown.validated) return;
 
@@ -318,6 +320,16 @@ function handleRootPointermove(e: PointerEvent) {
     pd(e);
 
     if (config.longPress && !state.longPress) {
+      const origin = state.pointerDown.origin;
+
+      if (origin) {
+        const { x, y } = eventCoordinates(e);
+
+        const moved = Math.hypot(x - origin.x, y - origin.y);
+
+        if (moved <= LONG_PRESS_MOVE_TOLERANCE) return;
+      }
+
       clearTimeout(state.longPressTimeout);
 
       state.longPress = false;
@@ -1692,6 +1704,7 @@ export function handleNodePointerdown<T>(
     parent: data.targetData.parent,
     node: data.targetData.node,
     validated: false,
+    origin: eventCoordinates(data.e),
   };
 
   if (

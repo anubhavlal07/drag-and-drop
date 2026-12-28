@@ -107,4 +107,85 @@ test.describe("Long press config (#173)", async () => {
     );
     expect(pageErrors).toEqual([]);
   });
+
+  test("pointermove events without movement do not cancel the long press", async () => {
+    await page.goto("http://localhost:3001/sort/longpress");
+    await new Promise((r) => setTimeout(r, 1000));
+
+    await page.evaluate(async () => {
+      const el = document.getElementById("Apple");
+      if (!el) throw new Error("Element not found: Apple");
+      const rect = el.getBoundingClientRect();
+      const x = rect.x + rect.width / 2;
+      const y = rect.y + rect.height / 2;
+      const init = {
+        bubbles: true,
+        cancelable: true,
+        composed: true,
+        clientX: x,
+        clientY: y,
+        screenX: x,
+        screenY: y,
+        pointerId: 1,
+        pointerType: "touch",
+      };
+      el.dispatchEvent(
+        new PointerEvent("pointerdown", { ...init, button: 0, buttons: 1 })
+      );
+      for (let i = 0; i < 20; i++) {
+        await new Promise((r) => setTimeout(r, 16));
+        el.dispatchEvent(
+          new PointerEvent("pointermove", { ...init, button: 0, buttons: 1 })
+        );
+      }
+      await new Promise((r) => setTimeout(r, 1000));
+    });
+
+    await expect(page.locator("#Apple")).toHaveClass(/long-press/);
+    expect(pageErrors).toEqual([]);
+  });
+
+  test("moving past the threshold cancels the long press", async () => {
+    await page.goto("http://localhost:3001/sort/longpress");
+    await new Promise((r) => setTimeout(r, 1000));
+
+    await page.evaluate(async () => {
+      const el = document.getElementById("Apple");
+      if (!el) throw new Error("Element not found: Apple");
+      const rect = el.getBoundingClientRect();
+      const x = rect.x + rect.width / 2;
+      const y = rect.y + rect.height / 2;
+      const init = {
+        bubbles: true,
+        cancelable: true,
+        composed: true,
+        screenX: x,
+        screenY: y,
+        pointerId: 1,
+        pointerType: "touch",
+      };
+      el.dispatchEvent(
+        new PointerEvent("pointerdown", {
+          ...init,
+          button: 0,
+          buttons: 1,
+          clientX: x,
+          clientY: y,
+        })
+      );
+      await new Promise((r) => setTimeout(r, 16));
+      el.dispatchEvent(
+        new PointerEvent("pointermove", {
+          ...init,
+          button: 0,
+          buttons: 1,
+          clientX: x + 40,
+          clientY: y,
+        })
+      );
+      await new Promise((r) => setTimeout(r, 1300));
+    });
+
+    await expect(page.locator("#Apple")).not.toHaveClass(/long-press/);
+  });
 });
